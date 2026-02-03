@@ -1,0 +1,26 @@
+cc_opt = -O2 -s
+link_opt = 
+
+rule cc
+  depfile = $out.d
+  command = gcc -MD -MF $out.d -Wall -Wextra -Wshadow -fvisibility=hidden -fno-math-errno -ffp-contract=off -fno-trapping-math -fno-semantic-interposition -fmax-errors=5 -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -std=c11 -march=native $cc_opt -I/opt/et/include -c -o $out $in
+rule et_cc
+  depfile = $out.d
+  command = /opt/et/bin/riscv64-unknown-elf-gcc -MD -MF $out.d -Wall -Wextra -Wshadow -fvisibility=hidden -fno-math-errno -ffp-contract=on -fno-trapping-math -fno-semantic-interposition -fomit-frame-pointer -fmax-errors=5 -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE -std=c11 -mcmodel=medany -mexplicit-relocs -march=rv64imfc -mno-fdiv -mabi=lp64f -nostdlib -ffreestanding -ffunction-sections -fdata-sections -falign-loops=32 -O2 -I/opt/et/include -c -o $out $in
+rule et_as
+  command = /opt/et/bin/riscv64-unknown-elf-as -march=rv64imfc -march=rv64imfc_zicsr_zmmul_zca -mabi=lp64f -misa-spec=20191213 -o $out $in
+
+rule link
+  command = gcc $cc_opt -o $out $in $link_opt
+rule run
+  command = ./$in
+
+build build/rv_linker.o: cc rv_linker.c
+build rv_linker.bin: link build/rv_linker.o
+
+build link.h: run rv_linker.bin build/play_kernel.o build/play_kernel_asm.o
+
+build build/play.o: cc play.c | link.h
+build build/play_kernel.o: et_cc play_kernel.c
+build build/play_kernel_asm.o: et_as play_kernel_asm.s
+build play.bin: link build/play.o
